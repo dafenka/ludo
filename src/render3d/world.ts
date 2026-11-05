@@ -186,7 +186,7 @@ export class World {
     this.compass.outer.position.set(at(-38, 11.8)[0], 0.012, at(-38, 11.8)[1]);
     this.compass.outer.rotation.y = deg(38) + Math.PI / 2;
 
-    this.balloon = this.popper(stick('balloon', 360, 0.72, 41), 4, { shadow: true });
+    this.balloon = this.popper(stick('balloon', 360, 0.72, 41), 3.4, { shadow: true });
     this.kite = this.popper(stick('kite', 360, 0.6, 53), 3.6);
     this.turtle = this.popper(stick('turtle', 240, 1.4, 67), 1.9, { sink: 0.06 });
 
@@ -386,7 +386,9 @@ export class World {
     const tt = full ? t : 0;
     // Balloon drifts slowly around the sheet; kite sways; turtle strolls around the board.
     const ba = deg(-112) + tt * 0.02;
-    this.balloon.outer.position.set(Math.cos(ba) * 12.5, 6.6 + Math.sin(tt * 0.7) * 0.4, Math.sin(ba) * 12.5);
+    // Far out and high: from the game camera the balloon must stay in the sky
+    // around the sheet, never drift across a yard where pawns need counting.
+    this.balloon.outer.position.set(Math.cos(ba) * 15, 8.8 + Math.sin(tt * 0.7) * 0.4, Math.sin(ba) * 15);
     const [kx, kz] = at(-8, 14.5);
     this.kite.outer.position.set(kx + Math.sin(tt * 0.8) * 0.4, 7.3 + Math.sin(tt * 1.1) * 0.35, kz);
     this.kite.mesh.rotation.z = Math.sin(tt * 1.3) * 0.12;
@@ -429,12 +431,11 @@ export class World {
     }
     pos.needsUpdate = true;
 
-    // Paper plane loops a figure-eight above the board and banks into the turns.
+    // Paper plane circles AROUND the board and banks into the turns. It used to fly a
+    // figure-eight across the middle, passing over yards and covering pawns; the ring
+    // path (radius 12.4 > the board's corner reach of ~10.6) can never cross the card.
     const pt = (u: number): THREE.Vector3 => {
-      const s = Math.sin(u);
-      const c = Math.cos(u);
-      const d = 1 + s * s;
-      return new THREE.Vector3((9 * c) / d, 6.2 + Math.sin(u * 2) * 0.7, ((9 * s * c) / d) * 1.5);
+      return new THREE.Vector3(Math.cos(u) * 12.4, 7.6 + Math.sin(u * 2) * 0.5, Math.sin(u) * 12.4);
     };
     const u = full ? t * 0.08 : 0.7;
     const p0 = pt(u);

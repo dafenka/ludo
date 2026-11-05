@@ -113,6 +113,7 @@ export class GameSession {
     }
     const p = currentPlayer(s);
     hud.setTurn(p.id);
+    renderer.setTurn(p.id);
     renderer.focusPlayer(p.id, p.controller === 'human');
     // Passing the phone: announce whose turn it is when it moves to another human.
     const humanCount = s.players.filter((pl) => pl.controller === 'human').length;

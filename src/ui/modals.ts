@@ -124,12 +124,52 @@ export class SettingsModal extends Modal {
   }
 }
 
+export interface PauseHandlers {
+  onResume(): void;
+  onRestart(): void;
+  onExit(): void;
+}
+
 export class PauseModal extends Modal {
-  constructor(onResume: () => void) {
+  private restartBtn: HTMLButtonElement;
+  private confirmTimer = 0;
+
+  constructor(private handlers: PauseHandlers) {
     super('pause', T.paused);
-    const btn = h('button', { class: 'big-btn primary', type: 'button', onclick: onResume }, h('span', {}, T.continue));
+    const btn = h('button', { class: 'big-btn primary', type: 'button', onclick: () => this.handlers.onResume() }, h('span', {}, T.continue));
     btn.append(pencilLoop(91));
-    this.dialog.append(h('h2', {}, T.paused), h('p', { class: 'pause-note' }, T.pausedNote), btn);
+    this.restartBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => this.restart() }, T.restart);
+    const exitBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => this.handlers.onExit() }, T.exit);
+    this.dialog.append(
+      h('h2', {}, T.paused),
+      h('p', { class: 'pause-note' }, T.pausedNote),
+      btn,
+      h('div', { class: 'links pause-links' }, this.restartBtn, exitBtn),
+    );
+  }
+
+  override show(): void {
+    this.resetConfirm();
+    super.show();
+  }
+
+  /** Same two-tap confirm as the settings sheet, so a stray tap never wipes a game. */
+  private restart(): void {
+    if (this.restartBtn.dataset.confirm === '1') {
+      this.resetConfirm();
+      this.handlers.onRestart();
+      return;
+    }
+    this.restartBtn.dataset.confirm = '1';
+    this.restartBtn.textContent = T.restartConfirm;
+    window.clearTimeout(this.confirmTimer);
+    this.confirmTimer = window.setTimeout(() => this.resetConfirm(), 3500);
+  }
+
+  private resetConfirm(): void {
+    window.clearTimeout(this.confirmTimer);
+    delete this.restartBtn.dataset.confirm;
+    this.restartBtn.textContent = T.restart;
   }
 }
 

@@ -106,7 +106,11 @@ export class App {
       onClose: () => this.closeSettings(),
       onTap: () => this.sound.tap(),
     });
-    this.pauseModal = new PauseModal(() => this.resume());
+    this.pauseModal = new PauseModal({
+      onResume: () => this.resume(),
+      onRestart: () => void this.restart(),
+      onExit: () => void this.exitToMenu(),
+    });
     this.winModal = new WinModal(
       () => void this.restart(),
       () => void this.exitToMenu(),

@@ -87,7 +87,10 @@ function portraitLayout(w: number, h: number, ix: number, iy: number, iw: number
   const pad = clamp(iw * 0.035, 8, 22);
   const topH = clamp(ih * 0.105, 62, 104);
   const toolbarH = 48;
-  const panelH = clamp(ih * 0.2, 158, 186);
+  // Tall enough for the real content (chips + roll button + hint + panel padding):
+  // when this budget was smaller than the content, the 3D panel grew past its rect
+  // and the hint landed on top of the toolbar row.
+  const panelH = clamp(ih * 0.23, 186, 214);
   const size = Math.max(200, Math.min(iw - pad * 1.2, ih - topH - panelH - toolbarH - pad * 3));
   const bx = ix + (iw - size) / 2;
   const spareV = Math.max(0, ih - (topH + size + panelH + toolbarH + pad * 3));

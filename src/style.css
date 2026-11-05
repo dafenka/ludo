@@ -199,7 +199,7 @@ button:disabled {
 
 .panel[data-orient='portrait'] {
   justify-content: flex-start;
-  gap: 8px;
+  gap: 6px;
 }
 
 .panel[data-orient='portrait'] .chips {
@@ -274,12 +274,12 @@ button:disabled {
 }
 
 .panel[data-orient='portrait'] .chip img {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
 }
 
 .panel[data-orient='portrait'] .chip-text b {
-  font-size: 16px;
+  font-size: 15px;
   white-space: nowrap;
 }
 
@@ -293,11 +293,11 @@ button:disabled {
 }
 
 .panel[data-orient='portrait'] .roll-btn {
-  min-height: 52px;
+  min-height: 50px;
 }
 
 .panel[data-orient='portrait'] .hint {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .panel[data-orient='portrait'] .dots {
@@ -774,6 +774,11 @@ button:disabled {
   color: var(--ink-soft);
 }
 
+.pause-links {
+  justify-content: center;
+  margin-bottom: 0;
+}
+
 /* Win card: sits beside/below the canvas banner so the celebration stays visible. */
 .win-modal {
   background: transparent;
@@ -962,10 +967,6 @@ body.three .panel {
   border: 1.6px solid rgba(74, 63, 53, 0.55);
   border-radius: 16px 24px 18px 26px / 24px 16px 26px 18px;
   box-shadow: 3px 5px 0 rgba(74, 63, 53, 0.1);
-}
-
-body.three .panel[data-orient='portrait'] {
-  height: auto !important;
 }
 
 body.three .panel .roll-btn {

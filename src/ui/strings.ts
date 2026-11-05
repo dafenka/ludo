@@ -46,7 +46,7 @@ export const T = {
   yourTurn: (name: string) => `Giliran ${name}!`,
   view: 'Tampilan',
   autoMove: 'Jalan otomatis',
-  hintAuto: 'Cuma satu langkah, jalan otomatis…',
+  hintAuto: 'Cuma satu langkah — gundu jalan otomatis.',
   seats: 'atur kursi',
   seatBot: 'Bot',
   seatHuman: 'Manusia',

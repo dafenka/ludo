@@ -388,6 +388,7 @@ export class Renderer {
     }
     const cur = state.players[state.turn].id;
     this.placeDie(cur, true);
+    this.setTurn(cur, true);
     this.die.rolled = state.phase === 'move' && state.diceValue !== null;
     this.die.face = this.die.rolled ? state.diceValue! : 0;
     this.die.circle = this.die.rolled ? 1 : 0;
@@ -517,12 +518,21 @@ export class Renderer {
 
   /* --------------------------------------------------------------- die */
 
-  placeDie(player: PlayerId, instant = false): void {
-    const d = this.die;
+  /**
+   * The yard highlight belongs to the session's committed turn, never to the die's
+   * travels: the animator moves the die into the next yard a beat before the turn is
+   * committed, and pausing inside that beat used to freeze the highlight on the wrong
+   * yard while the HUD still named the current player.
+   */
+  setTurn(player: PlayerId, instant = false): void {
     if (player !== this.activePlayer) {
       this.activePlayer = player;
       this.activeAt = instant ? -1e9 : this.clock.now;
     }
+  }
+
+  placeDie(player: PlayerId, instant = false): void {
+    const d = this.die;
     const [cx, cy] = yardCenter(player);
     d.player = player;
     d.x = cx;

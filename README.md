@@ -37,6 +37,8 @@ This zip already contains a fresh build in `dist/` (plain static files, no serve
 **Custom domain:** in the Pages project open *Custom domains*, add `ludo.dafenka.com`.
 If `dafenka.com` uses Cloudflare DNS the record is created for you; otherwise add a `CNAME` record `ludo` → `<project>.pages.dev` at your DNS provider.
 
+**Share image:** `index.html` points `og:image` at `/og.jpg`. The binary is stored base64-encoded in `assets-src/og.jpg.b64` (so it survives text-only source hosts) and the last build step (`scripts/og-image.mjs`) decodes it into `dist/og.jpg`. To replace it, screenshot the start screen at 1200×630 and re-encode: `base64 -w 76 og.jpg > assets-src/og.jpg.b64`.
+
 To rebuild after changes: `npm install` once, then `npm run build`.
 
 ## Structure
