@@ -1,0 +1,173 @@
+import type { PlayerId } from '../game/types';
+import { CREATURE_NAME } from '../render/creatures';
+import type { Settings } from '../storage';
+import { h, pencilLoop } from './dom';
+import { creatureImage } from './icons';
+import { T } from './strings';
+
+/** Shared modal shell: backdrop + dialog, Escape to close. */
+abstract class Modal {
+  readonly el: HTMLDivElement;
+  protected dialog: HTMLDivElement;
+  private lastFocus: Element | null = null;
+
+  constructor(cls: string, label: string) {
+    this.dialog = h('div', { class: `dialog ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': label });
+    this.el = h('div', { class: `modal ${cls}-modal`, hidden: true }, this.dialog);
+  }
+
+  get open(): boolean {
+    return !this.el.hidden;
+  }
+
+  show(): void {
+    this.lastFocus = document.activeElement;
+    this.el.hidden = false;
+    const first = this.dialog.querySelector<HTMLElement>('button:not([disabled])');
+    first?.focus({ preventScroll: true });
+  }
+
+  hide(): void {
+    this.el.hidden = true;
+    if (this.lastFocus instanceof HTMLElement) this.lastFocus.focus({ preventScroll: true });
+  }
+}
+
+export interface SettingsHandlers {
+  onChange(s: Settings): void;
+  onRestart(): void;
+  onExit(): void;
+  onClose(): void;
+  onTap(): void;
+}
+
+type Choice<K extends keyof Settings> = { key: K; label: string; options: { value: Settings[K]; label: string }[] };
+
+export class SettingsModal extends Modal {
+  private settings: Settings;
+  private buttons: { key: keyof Settings; value: Settings[keyof Settings]; el: HTMLButtonElement }[] = [];
+  private restartBtn: HTMLButtonElement;
+  private confirmTimer = 0;
+
+  constructor(initial: Settings, private handlers: SettingsHandlers) {
+    super('notebook', T.settings);
+    this.settings = { ...initial };
+    const rows: Choice<keyof Settings>[] = [
+      { key: 'motion', label: T.motion, options: [{ value: 'full', label: T.motionFull }, { value: 'reduced', label: T.motionReduced }] },
+      { key: 'speed', label: T.speed, options: [{ value: 'relaxed', label: T.speedRelaxed }, { value: 'fast', label: T.speedFast }] },
+      { key: 'sound', label: T.soundLabel, options: [{ value: true, label: T.soundOn }, { value: false, label: T.soundOff }] },
+      { key: 'view', label: T.view, options: [{ value: '3d', label: '3D' }, { value: '2d', label: '2D' }] },
+      { key: 'autoMove', label: T.autoMove, options: [{ value: true, label: T.soundOn }, { value: false, label: T.soundOff }] },
+    ] as Choice<keyof Settings>[];
+
+    const list = h('div', { class: 'opts' });
+    rows.forEach((row, ri) => {
+      const group = h('div', { class: 'choices', role: 'radiogroup', 'aria-label': row.label });
+      row.options.forEach((opt, oi) => {
+        const b = h('button', { class: 'choice', type: 'button', role: 'radio', onclick: () => this.choose(row.key, opt.value) }, h('span', {}, opt.label));
+        b.append(pencilLoop(300 + ri * 10 + oi));
+        this.buttons.push({ key: row.key, value: opt.value, el: b });
+        group.append(b);
+      });
+      list.append(h('div', { class: 'opt' }, h('span', { class: 'opt-label' }, `${row.label}:`), group));
+    });
+
+    this.restartBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => this.restart() }, T.restart);
+    const exitBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => this.handlers.onExit() }, T.exit);
+    const closeBtn = h('button', { class: 'close-btn', type: 'button', onclick: () => this.handlers.onClose() }, T.close);
+    this.dialog.append(h('h2', {}, T.settings), list, h('div', { class: 'links' }, this.restartBtn, exitBtn), closeBtn);
+    this.refresh();
+  }
+
+  set(s: Settings): void {
+    this.settings = { ...s };
+    this.refresh();
+  }
+
+  override show(): void {
+    this.resetConfirm();
+    super.show();
+  }
+
+  private choose<K extends keyof Settings>(key: K, value: Settings[K]): void {
+    this.handlers.onTap();
+    this.settings = { ...this.settings, [key]: value };
+    this.refresh();
+    this.handlers.onChange(this.settings);
+  }
+
+  private restart(): void {
+    this.handlers.onTap();
+    if (this.restartBtn.dataset.confirm === '1') {
+      this.resetConfirm();
+      this.handlers.onRestart();
+      return;
+    }
+    this.restartBtn.dataset.confirm = '1';
+    this.restartBtn.textContent = T.restartConfirm;
+    window.clearTimeout(this.confirmTimer);
+    this.confirmTimer = window.setTimeout(() => this.resetConfirm(), 3500);
+  }
+
+  private resetConfirm(): void {
+    window.clearTimeout(this.confirmTimer);
+    delete this.restartBtn.dataset.confirm;
+    this.restartBtn.textContent = T.restart;
+  }
+
+  private refresh(): void {
+    for (const b of this.buttons) {
+      const on = this.settings[b.key] === b.value;
+      b.el.classList.toggle('on', on);
+      b.el.setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+  }
+}
+
+export class PauseModal extends Modal {
+  constructor(onResume: () => void) {
+    super('pause', T.paused);
+    const btn = h('button', { class: 'big-btn primary', type: 'button', onclick: onResume }, h('span', {}, T.continue));
+    btn.append(pencilLoop(91));
+    this.dialog.append(h('h2', {}, T.paused), h('p', { class: 'pause-note' }, T.pausedNote), btn);
+  }
+}
+
+export interface WinInfo {
+  winner: PlayerId;
+  human: boolean;
+  rolls: number;
+  captures: number;
+  durationMs: number;
+}
+
+export class WinModal extends Modal {
+  private img: HTMLImageElement;
+  private nameEl: HTMLParagraphElement;
+  private stats: HTMLDListElement;
+
+  constructor(onAgain: () => void, onMenu: () => void) {
+    super('win', 'Menang');
+    this.img = h('img', { class: 'win-creature', alt: '', width: 120, height: 120 });
+    this.nameEl = h('p', { class: 'win-name' });
+    this.stats = h('dl', { class: 'win-stats' });
+    const again = h('button', { class: 'big-btn primary', type: 'button', onclick: onAgain }, h('span', {}, T.playAgain));
+    again.append(pencilLoop(123));
+    const menu = h('button', { class: 'big-btn', type: 'button', onclick: onMenu }, h('span', {}, T.menu));
+    this.dialog.append(this.img, this.nameEl, this.stats, h('div', { class: 'win-actions' }, again, menu));
+  }
+
+  showWin(info: WinInfo): void {
+    this.img.src = creatureImage(info.winner, 120, 'happy');
+    this.nameEl.textContent = T.champion(CREATURE_NAME[info.winner]) + (info.human ? '' : ' (bot)');
+    const mins = Math.floor(info.durationMs / 60000);
+    const secs = Math.floor((info.durationMs % 60000) / 1000);
+    const rows: [string, string][] = [
+      [T.statRolls, String(info.rolls)],
+      [T.statCaptures, String(info.captures)],
+      [T.statDuration, `${mins}:${String(secs).padStart(2, '0')}`],
+    ];
+    this.stats.replaceChildren(...rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))));
+    this.show();
+  }
+}
