@@ -2,7 +2,7 @@ import { PLAYER_ORDER, type GameSetup, type PlayerId, type SeatKind } from '../g
 import { CREATURE_NAME } from '../render/creatures';
 import type { Rect } from '../render/util';
 import type { Stats } from '../storage';
-import { h, pencilLoop, pencilUnderline } from './dom';
+import { h, pencilLoop, pencilUnderline, radioKeys, setRadio, syncRadios } from './dom';
 import { creatureImage } from './icons';
 import { T } from './strings';
 
@@ -27,14 +27,20 @@ export class StartScreen {
   private modeButtons = new Map<number, HTMLButtonElement>();
   private seatButtons = new Map<string, HTMLButtonElement>();
   private errorEl: HTMLParagraphElement;
+  private startBtn: HTMLButtonElement;
   private resumeBtn: HTMLButtonElement;
+  private groups: HTMLElement[] = [];
   private notesEl: HTMLParagraphElement;
 
   constructor(private handlers: StartHandlers) {
     const title = h('h1', { class: 'title' }, T.title);
     const titleBlock = h('header', { class: 'title-block' }, title, pencilUnderline(5), h('p', { class: 'subtitle' }, T.subtitle));
 
-    const modes = h('div', { class: 'modes', role: 'radiogroup', 'aria-label': T.whoPlays });
+    const radios = (el: HTMLElement): HTMLElement => {
+      this.groups.push(el);
+      return radioKeys(el);
+    };
+    const modes = radios(h('div', { class: 'modes', role: 'radiogroup', 'aria-label': T.whoPlays }));
     [1, 2, 3, 4].forEach((n) => {
       const b = h('button', { class: 'seg-btn mode-btn', type: 'button', role: 'radio', onclick: () => this.preset(n) }, h('span', {}, n === 1 ? T.modeBot : T.modePlayers(n)));
       b.append(pencilLoop(500 + n));
@@ -42,7 +48,7 @@ export class StartScreen {
       modes.append(b);
     });
 
-    const picker = h('div', { class: 'picker', role: 'radiogroup', 'aria-label': T.pickCreature });
+    const picker = radios(h('div', { class: 'picker', role: 'radiogroup', 'aria-label': T.pickCreature }));
     for (const p of PLAYER_ORDER) {
       const btn = h(
         'button',
@@ -63,7 +69,7 @@ export class StartScreen {
 
     const seatList = h('div', { class: 'seat-list' });
     for (const p of PLAYER_ORDER) {
-      const group = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': `Kursi ${CREATURE_NAME[p]}` });
+      const group = radios(h('div', { class: 'seg', role: 'radiogroup', 'aria-label': `Kursi ${CREATURE_NAME[p]}` }));
       SEAT_KINDS.forEach(({ kind, label }, i) => {
         const b = h(
           'button',
@@ -86,8 +92,8 @@ export class StartScreen {
     }
 
     this.errorEl = h('p', { class: 'start-error', 'aria-live': 'polite' });
-    const startBtn = h('button', { class: 'big-btn primary', type: 'button', onclick: () => this.start() }, h('span', {}, T.start));
-    startBtn.append(pencilLoop(77));
+    this.startBtn = h('button', { class: 'big-btn primary', type: 'button', onclick: () => this.start() }, h('span', {}, T.start));
+    this.startBtn.append(pencilLoop(77));
     this.resumeBtn = h('button', { class: 'big-btn', type: 'button', hidden: true, onclick: () => this.handlers.onResume() }, h('span', {}, T.resume));
     this.notesEl = h('p', { class: 'notes' });
 
@@ -99,7 +105,7 @@ export class StartScreen {
       h('section', { class: 'start-section' }, h('h2', {}, T.pickCreature), picker),
       h('section', { class: 'start-section' }, h('h2', {}, T.seats), seatList),
       this.errorEl,
-      h('div', { class: 'start-actions' }, startBtn, this.resumeBtn),
+      h('div', { class: 'start-actions' }, this.startBtn, this.resumeBtn),
       this.notesEl,
     );
     this.el = h('div', { class: 'screen start-screen', hidden: true }, this.card);
@@ -121,6 +127,11 @@ export class StartScreen {
     this.el.hidden = true;
   }
 
+  /** Back from a game: put the keyboard on the button people most likely want next. */
+  focus(): void {
+    (this.resumeBtn.hidden ? this.startBtn : this.resumeBtn).focus({ preventScroll: true });
+  }
+
   get visible(): boolean {
     return !this.el.hidden;
   }
@@ -133,9 +144,12 @@ export class StartScreen {
 
   private pick(p: PlayerId): void {
     this.handlers.onTap();
-    if (this.you && this.you !== p && this.seats[this.you] === 'human') this.seats[this.you] = 'bot';
+    // Trade places with the seat you picked, so the number of friends and bots stays as chosen above.
+    if (this.seats[p] !== 'human') {
+      if (this.you && this.seats[this.you] === 'human') this.seats[this.you] = this.seats[p];
+      this.seats[p] = 'human';
+    }
     this.you = p;
-    this.seats[p] = 'human';
     this.errorEl.textContent = '';
     this.refresh();
   }
@@ -168,23 +182,13 @@ export class StartScreen {
     const humans = PLAYER_ORDER.filter((p) => this.seats[p] === 'human').length;
     const bots = PLAYER_ORDER.filter((p) => this.seats[p] === 'bot').length;
     for (const [n, b] of this.modeButtons) {
-      const on = n === 1 ? humans === 1 && bots === 3 : humans === n && bots === 0;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      setRadio(b, n === 1 ? humans === 1 && bots === 3 : humans === n && bots === 0);
     }
-    for (const [p, btn] of this.pickButtons) {
-      const on = this.you === p;
-      btn.classList.toggle('on', on);
-      btn.setAttribute('aria-checked', on ? 'true' : 'false');
-    }
+    for (const [p, btn] of this.pickButtons) setRadio(btn, this.you === p);
     for (const p of PLAYER_ORDER) {
-      for (const { kind } of SEAT_KINDS) {
-        const b = this.seatButtons.get(`${p}:${kind}`)!;
-        const on = this.seats[p] === kind;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-checked', on ? 'true' : 'false');
-      }
+      for (const { kind } of SEAT_KINDS) setRadio(this.seatButtons.get(`${p}:${kind}`)!, this.seats[p] === kind);
     }
+    this.groups.forEach(syncRadios);
   }
 
   private start(): void {

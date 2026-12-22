@@ -15,6 +15,7 @@ export interface HudHandlers {
 
 interface Chip {
   el: HTMLDivElement;
+  dotsEl: HTMLSpanElement;
   dots: HTMLSpanElement[];
 }
 
@@ -25,6 +26,7 @@ export class Hud {
   private chipsEl: HTMLDivElement;
   private rollBtn: HTMLButtonElement;
   private hintEl: HTMLParagraphElement;
+  private srEl: HTMLParagraphElement;
   private soundBtn: HTMLButtonElement;
   private chips = new Map<PlayerId, Chip>();
   private active: PlayerId | null = null;
@@ -33,12 +35,13 @@ export class Hud {
     this.chipsEl = h('div', { class: 'chips', role: 'list', 'aria-label': 'Pemain' });
     this.rollBtn = h(
       'button',
-      { class: 'roll-btn', type: 'button', disabled: true, onclick: () => this.handlers.onRoll() },
+      { class: 'roll-btn', type: 'button', 'aria-disabled': 'true', onclick: () => this.handlers.onRoll() },
       h('span', { class: 'roll-label' }, T.roll),
     );
     this.rollBtn.append(pencilLoop(31));
     this.hintEl = h('p', { class: 'hint', 'aria-live': 'polite' });
-    this.panel = h('div', { class: 'panel', hidden: true }, this.chipsEl, this.rollBtn, this.hintEl);
+    this.srEl = h('p', { class: 'sr', role: 'status' });
+    this.panel = h('div', { class: 'panel', hidden: true }, this.chipsEl, this.rollBtn, this.hintEl, this.srEl);
     this.toastEl = h('div', { class: 'turn-toast', 'aria-hidden': 'true' });
 
     const mini = (icon: string, label: string, onclick: () => void) =>
@@ -78,6 +81,7 @@ export class Hud {
     for (const p of state.players) {
       const role = p.controller === 'bot' ? T.bot : humans === 1 || (p.id === you && humans === 1) ? T.you : T.human;
       const dots = [0, 1, 2, 3].map(() => h('span', { class: 'dot' }));
+      const dotsEl = h('span', { class: 'dots', role: 'img' }, ...dots);
       const el = h(
         'div',
         { class: 'chip', role: 'listitem', 'data-player': p.id },
@@ -87,12 +91,12 @@ export class Hud {
           { class: 'chip-text' },
           h('b', {}, CREATURE_NAME[p.id]),
           h('small', {}, role),
-          h('span', { class: 'dots', 'aria-label': 'gundu sampai rumah' }, ...dots),
+          dotsEl,
         ),
       );
       el.append(pencilLoop(70 + this.chips.size * 13));
       this.chipsEl.append(el);
-      this.chips.set(p.id, { el, dots });
+      this.chips.set(p.id, { el, dotsEl, dots });
     }
     this.active = null;
     this.updateFinished(state);
@@ -122,12 +126,23 @@ export class Hud {
       if (!chip) continue;
       const done = p.pawns.filter((pw) => pw.progress === FINISH).length;
       chip.dots.forEach((d, i) => d.classList.toggle('on', i < done));
+      chip.dotsEl.setAttribute('aria-label', T.homeCount(done));
     }
   }
 
+  /** Never `disabled`: that would drop the keyboard focus after every throw. The app ignores a press that comes too early. */
   setRollEnabled(on: boolean): void {
-    this.rollBtn.disabled = !on;
+    this.rollBtn.setAttribute('aria-disabled', on ? 'false' : 'true');
     this.rollBtn.classList.toggle('ready', on);
+  }
+
+  focusRoll(): void {
+    this.rollBtn.focus({ preventScroll: true });
+  }
+
+  /** For screen readers: what the board shows in pictures. `append` adds to the line before, which is then read again with it. */
+  announce(text: string, append = false): void {
+    this.srEl.textContent = append ? `${this.srEl.textContent} ${text}` : text;
   }
 
   /** Big "Giliran …!" card when the phone passes to the next friend. */

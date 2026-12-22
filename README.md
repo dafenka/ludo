@@ -34,6 +34,8 @@ This zip already contains a fresh build in `dist/` (plain static files, no serve
 1. Push this folder to GitHub/GitLab and create a Pages project from the repo.
 2. Build command `npm run build`, output directory `dist` (Node 22 is picked up from `.node-version`).
 
+Afterwards open `https://ludo.dafenka.com/_headers`. If it shows the rules as text, Cloudflare has not read them and nothing is cached the way it should be: deploy again with one of the ways above. If it shows the 404 page, they are active.
+
 **Custom domain:** in the Pages project open *Custom domains*, add `ludo.dafenka.com`.
 If `dafenka.com` uses Cloudflare DNS the record is created for you; otherwise add a `CNAME` record `ludo` → `<project>.pages.dev` at your DNS provider.
 
@@ -65,4 +67,4 @@ To rebuild after changes: `npm install` once, then `npm run build`.
 
 ## Controls
 
-Tap the die or press LEMPAR DADU (Space/Enter). Tap a circled pawn (keys 1–4). Esc pauses. Tap during the intro to skip it.
+Tap the die or press LEMPAR DADU (Space/Enter). Tap a circled pawn (keys 1–4). Esc pauses. Arrow keys move inside a group of choices. Every throw and every choice of pawns is also announced as text for screen readers. Tap during the intro to skip it.

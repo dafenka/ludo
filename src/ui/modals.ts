@@ -1,11 +1,11 @@
 import type { PlayerId } from '../game/types';
 import { CREATURE_NAME } from '../render/creatures';
 import type { Settings } from '../storage';
-import { h, pencilLoop } from './dom';
+import { h, pencilLoop, radioKeys, setRadio, syncRadios } from './dom';
 import { creatureImage } from './icons';
 import { T } from './strings';
 
-/** Shared modal shell: backdrop + dialog, Escape to close. */
+/** Shared modal shell: backdrop + dialog, Escape to close. Everything behind it is inert while it is open. */
 abstract class Modal {
   readonly el: HTMLDivElement;
   protected dialog: HTMLDivElement;
@@ -21,15 +21,26 @@ abstract class Modal {
   }
 
   show(): void {
+    if (this.open) return;
     this.lastFocus = document.activeElement;
     this.el.hidden = false;
-    const first = this.dialog.querySelector<HTMLElement>('button:not([disabled])');
+    this.setBehind(true);
+    const first = this.dialog.querySelector<HTMLElement>('button:not([disabled]):not([tabindex="-1"])');
     first?.focus({ preventScroll: true });
   }
 
   hide(): void {
+    if (!this.open) return;
     this.el.hidden = true;
+    this.setBehind(false);
     if (this.lastFocus instanceof HTMLElement) this.lastFocus.focus({ preventScroll: true });
+  }
+
+  /** The speech bubble stays readable: it is where the win is announced. */
+  private setBehind(inert: boolean): void {
+    for (const n of this.el.parentElement?.children ?? []) {
+      if (n instanceof HTMLElement && n !== this.el && !n.classList.contains('bubble')) n.inert = inert;
+    }
   }
 }
 
@@ -46,6 +57,7 @@ type Choice<K extends keyof Settings> = { key: K; label: string; options: { valu
 export class SettingsModal extends Modal {
   private settings: Settings;
   private buttons: { key: keyof Settings; value: Settings[keyof Settings]; el: HTMLButtonElement }[] = [];
+  private groups: HTMLElement[] = [];
   private restartBtn: HTMLButtonElement;
   private confirmTimer = 0;
 
@@ -62,7 +74,9 @@ export class SettingsModal extends Modal {
 
     const list = h('div', { class: 'opts' });
     rows.forEach((row, ri) => {
-      const group = h('div', { class: 'choices', role: 'radiogroup', 'aria-label': row.label });
+      // Switching 2D/3D reloads the page, so there the arrows only move and Space or Enter decides.
+      const group = radioKeys(h('div', { class: 'choices', role: 'radiogroup', 'aria-label': row.label }), row.key !== 'view');
+      this.groups.push(group);
       row.options.forEach((opt, oi) => {
         const b = h('button', { class: 'choice', type: 'button', role: 'radio', onclick: () => this.choose(row.key, opt.value) }, h('span', {}, opt.label));
         b.append(pencilLoop(300 + ri * 10 + oi));
@@ -116,11 +130,8 @@ export class SettingsModal extends Modal {
   }
 
   private refresh(): void {
-    for (const b of this.buttons) {
-      const on = this.settings[b.key] === b.value;
-      b.el.classList.toggle('on', on);
-      b.el.setAttribute('aria-checked', on ? 'true' : 'false');
-    }
+    for (const b of this.buttons) setRadio(b.el, this.settings[b.key] === b.value);
+    this.groups.forEach(syncRadios);
   }
 }
 

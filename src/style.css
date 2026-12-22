@@ -45,6 +45,17 @@ body {
   -webkit-user-select: none;
 }
 
+/* Read by screen readers only. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .stage {
   position: absolute;
   inset: 0;
@@ -318,7 +329,8 @@ button:disabled {
   transition: transform 0.12s ease, opacity 0.2s ease;
 }
 
-.roll-btn:disabled {
+.roll-btn[aria-disabled='true'] {
+  cursor: default;
   opacity: 0.42;
   box-shadow: none;
 }
@@ -327,7 +339,7 @@ button:disabled {
   animation: nudge 2.6s ease-in-out infinite;
 }
 
-.roll-btn:not(:disabled):active {
+.roll-btn:not([aria-disabled='true']):active {
   transform: translate(1px, 3px);
   box-shadow: 1px 1px 0 rgba(74, 63, 53, 0.22);
 }
@@ -1066,6 +1078,6 @@ body.three .stage::after {
   }
 }
 
-.roll-btn:not(:disabled):active {
+.roll-btn:not([aria-disabled='true']):active {
   transform: translate(1px, 3px) scale(0.98);
 }

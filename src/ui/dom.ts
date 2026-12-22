@@ -22,6 +22,39 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
+/** Mark one button of a radio group as chosen or not. */
+export function setRadio(b: HTMLButtonElement, on: boolean): void {
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-checked', on ? 'true' : 'false');
+}
+
+/** One Tab stop per radio group: the chosen button, or the first one while nothing is chosen. */
+export function syncRadios(group: HTMLElement): void {
+  const radios = [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+  const stop = radios.find((b) => b.getAttribute('aria-checked') === 'true') ?? radios[0];
+  for (const b of radios) b.tabIndex = b === stop ? 0 : -1;
+}
+
+/** Arrow keys, Home and End inside a radio group. `follow: false` only moves the focus, for choices that reload the page. */
+export function radioKeys(group: HTMLElement, follow = true): HTMLElement {
+  group.addEventListener('keydown', (e) => {
+    const radios = [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    const i = radios.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    let to: number;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') to = (i + 1) % radios.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') to = (i - 1 + radios.length) % radios.length;
+    else if (e.key === 'Home') to = 0;
+    else if (e.key === 'End') to = radios.length - 1;
+    else return;
+    e.preventDefault();
+    radios[to].focus({ preventScroll: true });
+    radios[to].scrollIntoView({ block: 'nearest' });
+    if (follow) radios[to].click();
+  });
+  return group;
+}
+
 /** Parse an SVG string into a node. */
 export function svg(markup: string): SVGSVGElement {
   const t = document.createElement('template');

@@ -26,7 +26,7 @@ import { h } from './ui/dom';
 import { Hud } from './ui/hud';
 import { PauseModal, SettingsModal, WinModal } from './ui/modals';
 import { StartScreen } from './ui/startScreen';
-import { LINES, LINE_PRIORITY, botWinLine } from './ui/strings';
+import { LINES, LINE_PRIORITY, SIX_ALL_OUT, T, botWinLine } from './ui/strings';
 
 export class App {
   private stage: HTMLDivElement;
@@ -63,8 +63,14 @@ export class App {
 
     this.hud = new Hud({
       onRoll: () => {
+        if (this.paused || this.busy) return;
+        if (this.renderer.introActive) {
+          this.renderer.skipIntro();
+          return;
+        }
+        if (!this.session?.acceptsRoll) return;
         this.sound.tap();
-        this.session?.roll();
+        this.session.roll();
       },
       onPause: () => {
         this.sound.tap();
@@ -182,6 +188,7 @@ export class App {
         this.hud.setTurn(p);
         if (this.session) this.hud.setHint(this.session.turnHint(p));
       },
+      onDice: (p, value) => this.hud.announce(T.heardDice(CREATURE_NAME[p], value)),
       onBoardChanged: () => this.session && this.hud.updateFinished(this.session.state),
     });
   }
@@ -334,7 +341,8 @@ export class App {
   private say(key: LineKey, player?: PlayerId): void {
     if (this.screen !== 'game') return;
     if (key === 'homeColumn' && (!player || !this.session?.isHuman(player))) return;
-    const text = key === 'botWin' ? botWinLine(player ? CREATURE_NAME[player] : 'Bot') : LINES[key];
+    const allOut = key === 'six' && !!player && !this.session?.hasPawnInYard(player);
+    const text = key === 'botWin' ? botWinLine(player ? CREATURE_NAME[player] : 'Bot') : allOut ? SIX_ALL_OUT : LINES[key];
     if (this.bubble.say(text, LINE_PRIORITY[key], this.clock.now)) this.renderer.mascotSay(2200);
   }
 
@@ -365,6 +373,7 @@ export class App {
 
   private async runSession(setup: GameSetup, you: PlayerId | null, state: GameState, elapsedMs: number, resumed: boolean): Promise<void> {
     this.hud.show(true);
+    this.hud.focusRoll(); // the button that started the game is gone now
     const session = new GameSession(
       {
         renderer: this.renderer,
@@ -430,6 +439,7 @@ export class App {
     this.busy = false;
     this.session = null;
     this.showMenu();
+    this.start.focus();
   }
 
   private async wipe(): Promise<void> {
@@ -464,7 +474,7 @@ export class App {
   }
 
   private openSettings(): void {
-    if (this.busy) return;
+    if (this.busy || this.paused) return;
     this.settingsModal.set(this.settings);
     this.paused = true;
     this.settingsModal.show();

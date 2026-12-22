@@ -16,6 +16,9 @@ export const LINES: Record<Exclude<LineKey, 'botWin'>, string> = {
   threeSixes: 'Waduh, tiga kali enam! Gilirannya hangus.',
 };
 
+/** A six when every pawn is already out of the yard. */
+export const SIX_ALL_OUT = 'Enam! Habis jalan, lempar lagi, ya.';
+
 export const botWinLine = (name: string): string => `${name} menang kali ini. Main lagi, yuk!`;
 
 /** How important a line is: a lower one never interrupts a higher one still on screen. */
@@ -66,6 +69,13 @@ export const T = {
   hintChoose: 'Ketuk gundu yang mau jalan.',
   hintBot: (name: string) => `${name} sedang main…`,
   hintWait: 'Tunggu sebentar…',
+  homeCount: (n: number) => `${n} dari 4 gundu sampai rumah`,
+  heardDice: (name: string, value: number) => `${name} dapat ${value}.`,
+  heardChoose: (moves: string) => `Pilih gundu dengan tombol angka. ${moves}`,
+  heardLeave: 'keluar kandang',
+  heardFinish: 'masuk rumah',
+  heardForward: 'maju',
+  heardCapture: 'maju dan memulangkan gundu lawan',
   skipIntro: 'ketuk untuk lewati',
   paused: 'Permainan dijeda',
   pausedNote: 'Gundu-gundumu menunggu dengan sabar.',

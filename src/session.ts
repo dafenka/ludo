@@ -1,4 +1,5 @@
 import { BOT_THINK_MS, chooseMove } from './game/ai';
+import { YARD } from './game/board';
 import { applyMove, currentPlayer, legalMoves, rollDice } from './game/rules';
 import type { GameSetup, GameState, Move, PawnId, PlayerId, Rng } from './game/types';
 import type { Animator, LineKey } from './render/animator';
@@ -72,6 +73,11 @@ export class GameSession {
     return this.state.players.some((pl) => pl.id === p && pl.controller === 'human');
   }
 
+  /** True while this player still has a pawn waiting in the yard. */
+  hasPawnInYard(p: PlayerId): boolean {
+    return this.state.players.some((pl) => pl.id === p && pl.pawns.some((pw) => pw.progress === YARD));
+  }
+
   private isYou(p: PlayerId): boolean {
     if (this.you) return this.you === p;
     return this.state.players.filter((pl) => pl.controller === 'human').length === 1 && this.isHuman(p);
@@ -139,6 +145,7 @@ export class GameSession {
         } else {
           this.input = 'move';
           hud.setHint(T.hintChoose);
+          hud.announce(T.heardChoose(this.spokenMoves(p.pawns.map((pw) => pw.id))), true);
         }
       }
     } else {
@@ -146,6 +153,13 @@ export class GameSession {
       hud.setHint(T.hintBot(name));
       void (s.phase === 'roll' ? this.botRoll() : this.botMove());
     }
+  }
+
+  /** The choices in words, by the number key that picks them. */
+  private spokenMoves(pawns: PawnId[]): string {
+    const what = (m: Move): string =>
+      m.kind === 'leave' ? T.heardLeave : m.kind === 'finish' ? T.heardFinish : m.captures.length > 0 ? T.heardCapture : T.heardForward;
+    return this.legal.map((m) => `${pawns.indexOf(m.pawnId) + 1}: ${what(m)}.`).join(' ');
   }
 
   /** LEMPAR DADU (button, die tap or keyboard). */
@@ -183,18 +197,19 @@ export class GameSession {
     this.deps.hud.setHint(p.controller === 'bot' ? T.hintBot(CREATURE_NAME[p.id]) : '');
     const res = rollDice(this.state, this.deps.rng);
     this.state = res.state;
+    this.deps.save(this); // before the show: closing the tab halfway must not hand out a new throw
     await this.deps.animator.play(res.events);
     if (!this.alive) return;
-    this.deps.save(this);
     this.next();
   }
 
   private async doMove(id: PawnId): Promise<void> {
     const res = applyMove(this.state, id);
     this.state = res.state;
+    // The winning move is the exception: it stays unsaved until the win is counted, so a closed tab can play it again.
+    if (this.state.phase !== 'over') this.deps.save(this);
     await this.deps.animator.play(res.events);
     if (!this.alive) return;
-    this.deps.save(this);
     this.next();
   }
 

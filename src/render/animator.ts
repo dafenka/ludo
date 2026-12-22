@@ -30,6 +30,8 @@ export interface AnimatorHooks {
   /** Duration multiplier: 1 = Santai, below 1 = Cepat. */
   speed(): number;
   onTurn(player: PlayerId): void;
+  /** The die has come to rest. */
+  onDice(player: PlayerId, value: number): void;
   onBoardChanged(): void;
 }
 
@@ -148,6 +150,7 @@ export class Animator {
     die.landAt = this.clock.now;
     this.sound.diceLand();
     this.sound.haptic(12);
+    this.hooks.onDice(e.player, e.value);
     await this.clock.tween(this.d(260), (t) => (die.circle = t));
 
     if (e.forfeited) {
