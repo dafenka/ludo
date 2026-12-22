@@ -9,6 +9,7 @@ import { T } from './strings';
 export interface StartHandlers {
   onStart(setup: GameSetup, you: PlayerId | null): void;
   onResume(): void;
+  onHelp(): void;
   onTap(): void;
 }
 
@@ -29,12 +30,15 @@ export class StartScreen {
   private errorEl: HTMLParagraphElement;
   private startBtn: HTMLButtonElement;
   private resumeBtn: HTMLButtonElement;
+  private startLabel: HTMLSpanElement;
+  private confirmTimer = 0;
   private groups: HTMLElement[] = [];
   private notesEl: HTMLParagraphElement;
 
   constructor(private handlers: StartHandlers) {
     const title = h('h1', { class: 'title' }, T.title);
-    const titleBlock = h('header', { class: 'title-block' }, title, pencilUnderline(5), h('p', { class: 'subtitle' }, T.subtitle));
+    const help = h('button', { class: 'link-btn how-btn', type: 'button', onclick: () => this.handlers.onHelp() }, T.howTo);
+    const titleBlock = h('header', { class: 'title-block' }, title, pencilUnderline(5), h('p', { class: 'subtitle' }, T.subtitle), help);
 
     const radios = (el: HTMLElement): HTMLElement => {
       this.groups.push(el);
@@ -92,9 +96,11 @@ export class StartScreen {
     }
 
     this.errorEl = h('p', { class: 'start-error', 'aria-live': 'polite' });
-    this.startBtn = h('button', { class: 'big-btn primary', type: 'button', onclick: () => this.start() }, h('span', {}, T.start));
+    this.startLabel = h('span', {}, T.start);
+    this.startBtn = h('button', { class: 'big-btn primary', type: 'button', onclick: () => this.start() }, this.startLabel);
     this.startBtn.append(pencilLoop(77));
     this.resumeBtn = h('button', { class: 'big-btn', type: 'button', hidden: true, onclick: () => this.handlers.onResume() }, h('span', {}, T.resume));
+    this.resumeBtn.append(pencilLoop(83));
     this.notesEl = h('p', { class: 'notes' });
 
     this.card = h(
@@ -104,8 +110,7 @@ export class StartScreen {
       h('section', { class: 'start-section' }, h('h2', {}, T.whoPlays), modes, h('p', { class: 'mode-note' }, T.modeNote)),
       h('section', { class: 'start-section' }, h('h2', {}, T.pickCreature), picker),
       h('section', { class: 'start-section' }, h('h2', {}, T.seats), seatList),
-      this.errorEl,
-      h('div', { class: 'start-actions' }, this.startBtn, this.resumeBtn),
+      h('div', { class: 'start-actions' }, this.errorEl, h('div', { class: 'start-buttons' }, this.startBtn, this.resumeBtn)),
       this.notesEl,
     );
     this.el = h('div', { class: 'screen start-screen', hidden: true }, this.card);
@@ -114,11 +119,14 @@ export class StartScreen {
 
   show(hasSave: boolean, stats: Stats): void {
     this.resumeBtn.hidden = !hasSave;
+    // With a game waiting, going on with it is the likely wish.
+    this.resumeBtn.classList.toggle('primary', hasSave);
+    this.startBtn.classList.toggle('primary', !hasSave);
     const wins = PLAYER_ORDER.filter((p) => stats.wins[p] > 0)
       .map((p) => `${CREATURE_NAME[p]} ${stats.wins[p]}`)
       .join(', ');
     this.notesEl.textContent = T.notes(stats.gamesPlayed, wins);
-    this.errorEl.textContent = '';
+    this.clearMessage();
     this.el.hidden = false;
     this.el.scrollTop = 0;
   }
@@ -150,7 +158,7 @@ export class StartScreen {
       this.seats[p] = 'human';
     }
     this.you = p;
-    this.errorEl.textContent = '';
+    this.clearMessage();
     this.refresh();
   }
 
@@ -159,7 +167,7 @@ export class StartScreen {
     this.seats[p] = kind;
     if (this.you === p && kind !== 'human') this.you = null;
     if (!this.you && kind === 'human') this.you = p;
-    this.errorEl.textContent = '';
+    this.clearMessage();
     this.refresh();
   }
 
@@ -174,8 +182,15 @@ export class StartScreen {
       if (n === 1) this.seats[p] = i === 0 ? 'human' : 'bot';
       else this.seats[p] = i < n ? 'human' : 'empty';
     });
-    this.errorEl.textContent = '';
+    this.clearMessage();
     this.refresh();
+  }
+
+  private clearMessage(): void {
+    window.clearTimeout(this.confirmTimer);
+    delete this.startBtn.dataset.confirm;
+    this.startLabel.textContent = T.start;
+    this.errorEl.textContent = '';
   }
 
   private refresh(): void {
@@ -198,6 +213,16 @@ export class StartScreen {
       this.errorEl.textContent = T.needTwo;
       return;
     }
+    // A new game overwrites the saved one, so that takes a second tap.
+    if (!this.resumeBtn.hidden && this.startBtn.dataset.confirm !== '1') {
+      this.startBtn.dataset.confirm = '1';
+      this.startLabel.textContent = T.startConfirm;
+      this.errorEl.textContent = T.startOver;
+      window.clearTimeout(this.confirmTimer);
+      this.confirmTimer = window.setTimeout(() => this.clearMessage(), 6000);
+      return;
+    }
+    this.clearMessage();
     const you = this.you && this.seats[this.you] === 'human' ? this.you : null;
     this.handlers.onStart({ seats: PLAYER_ORDER.map((p) => ({ player: p, kind: this.seats[p] })) }, you);
   }

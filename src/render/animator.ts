@@ -22,6 +22,7 @@ export type LineKey =
   | 'win'
   | 'botWin'
   | 'idle'
+  | 'idleChoose'
   | 'threeSixes';
 
 export interface AnimatorHooks {

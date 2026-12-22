@@ -8,7 +8,7 @@ On phones the 3D camera frames the board across the full width, cut-outs lean ba
 
 The 3D camera is directed like a film, tuned for comfort (no shake, no head-bob, no sideways sway, gentle partial zooms, eased glides; bots stay wide): it leans toward your yard when you are to roll, closes in on the tumbling die, pulls back to the whole board whenever you must choose, follows walking pawns low and close (nodding with each landing), slows time for a capture and follows the victim home, pushes in on finishes and circles the board on a win. Bot turns get the same treatment, so they are fun to watch.
 
-Every moment has its own reaction: pawns leave creature footprints; captures stamp *KENA!* with a shockwave and paper scraps, the victim flies home and lands with a plop, dizzy then sulking (*PULANG!*) while its yard-mates look sad; leaving the yard springs out with a *boing*; the home column chimes; finishing sets off a paper firework (*SAMPAI!*); sixes stamp *ENAM!*; a third six smokes (*HANGUS!*); bots show a thought bubble; wins end in fireworks. When only one move is possible, it plays by itself after a short beat (*Jalan otomatis*, on by default). No image or audio files, no backend. The only network request is Google Fonts (Gaegu, Patrick Hand fallback).
+Every moment has its own reaction: pawns leave creature footprints; captures stamp *KENA!* with a shockwave and paper scraps, the victim flies home and lands with a plop, dizzy then sulking (*PULANG!*) while its yard-mates look sad; leaving the yard springs out with a *boing*; the home column chimes; finishing sets off a paper firework (*SAMPAI!*); sixes stamp *ENAM!*; a third six smokes (*HANGUS!*); bots show a thought bubble; wins end in fireworks. When only one move is possible, it plays by itself after a short beat (*Jalan otomatis*, on by default). No audio files, no backend, and no requests to other sites: the lettering (Gaegu, SIL Open Font License, see `public/fonts/OFL-Gaegu.txt`) is served by the game itself. After one visit the game also opens without a connection, and it can be installed to the home screen. *Cara main*, on the start and pause sheets, explains the rules.
 
 ## Run
 
@@ -39,7 +39,9 @@ Afterwards open `https://ludo.dafenka.com/_headers`. If it shows the rules as te
 **Custom domain:** in the Pages project open *Custom domains*, add `ludo.dafenka.com`.
 If `dafenka.com` uses Cloudflare DNS the record is created for you; otherwise add a `CNAME` record `ludo` → `<project>.pages.dev` at your DNS provider.
 
-**Share image:** `index.html` points `og:image` at `/og.jpg`. The binary is stored base64-encoded in `assets-src/og.jpg.b64` (so it survives text-only source hosts) and the last build step (`scripts/og-image.mjs`) decodes it into `dist/og.jpg`. To replace it, screenshot the start screen at 1200×630 and re-encode: `base64 -w 76 og.jpg > assets-src/og.jpg.b64`.
+**Share image:** `index.html` points `og:image` at `/og.jpg`. Binary files (share image, icons, fonts) are stored base64-encoded in `assets-src/` (so they survive text-only source hosts), and the first build step (`scripts/restore-assets.mjs`) decodes them into `public/`. To replace the share image, screenshot the start screen at 1200×630 and re-encode: `base64 -w 76 og.jpg > assets-src/og.jpg.b64`.
+
+**Offline copy:** the last build step (`scripts/sw.mjs`) writes `dist/sw.js` with the list of files to keep and a cache name made from their contents, so every build that changes something replaces the old copy by itself.
 
 To rebuild after changes: `npm install` once, then `npm run build`.
 
@@ -48,9 +50,9 @@ To rebuild after changes: `npm install` once, then `npm run build`.
 - `src/game/` pure TypeScript core: `types.ts`, `board.ts` (exact geometry), `rules.ts` (`createGame`, `rollDice`/`applyRoll`, `legalMoves`, `applyMove` → `{ state, events }`), `ai.ts`, `rng.ts`. No DOM, so an online mode can sync actions later (`applyRoll` accepts a value decided elsewhere).
 - `src/render/` 2D renderer and the shared visual model (pawn positions, die, moods, effects) plus `animator.ts`, which plays the core's events one after another for both views.
 - `src/render3d/` 3D view: `world.ts` (paper ground, board card, pop-up doodles, lighthouse beam, paper plane), `renderer3d.ts` (standee pawns, tumbling die, decals, camera choreography, eraser wipe), `textures.ts` (every texture drawn on canvas with the same pencil code).
-- `src/ui/` DOM screens: start, HUD, speech bubble, settings, pause, win.
+- `src/ui/` DOM screens: start, HUD, speech bubble, settings, pause, rules, win; `spoken.ts` words the choices for screen readers.
 - `src/session.ts` turn flow; `src/app.ts` wiring, input, frame loop; `src/audio.ts`; `src/storage.ts`.
-- `tests/rules.test.ts` rules and geometry tests.
+- `tests/rules.test.ts` rules and geometry tests; `tests/spoken.test.ts` the spoken choices.
 
 ## Rule decisions
 

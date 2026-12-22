@@ -24,7 +24,7 @@ import {
 import { Bubble } from './ui/bubble';
 import { h } from './ui/dom';
 import { Hud } from './ui/hud';
-import { PauseModal, SettingsModal, WinModal } from './ui/modals';
+import { HelpModal, PauseModal, SettingsModal, WinModal } from './ui/modals';
 import { StartScreen } from './ui/startScreen';
 import { LINES, LINE_PRIORITY, SIX_ALL_OUT, T, botWinLine } from './ui/strings';
 
@@ -39,6 +39,7 @@ export class App {
   private start: StartScreen;
   private settingsModal: SettingsModal;
   private pauseModal: PauseModal;
+  private helpModal: HelpModal;
   private winModal: WinModal;
   private settings: Settings;
   private stats: Stats;
@@ -95,6 +96,10 @@ export class App {
         if (saved) void this.startGame(saved.setup, saved.you, saved);
         else this.start.show(false, this.stats);
       },
+      onHelp: () => {
+        this.sound.tap();
+        this.helpModal.show();
+      },
       onTap: () => {
         this.sound.unlock();
         this.sound.tap();
@@ -111,12 +116,18 @@ export class App {
       onExit: () => void this.exitToMenu(),
       onClose: () => this.closeSettings(),
       onTap: () => this.sound.tap(),
+      can3d: () => this.renderer.is3D || (!this.webglFailed && webglWorks()),
     });
     this.pauseModal = new PauseModal({
       onResume: () => this.resume(),
       onRestart: () => void this.restart(),
       onExit: () => void this.exitToMenu(),
+      onHelp: () => {
+        this.pauseModal.hide();
+        this.helpModal.show();
+      },
     });
+    this.helpModal = new HelpModal(() => this.closeHelp());
     this.winModal = new WinModal(
       () => void this.restart(),
       () => void this.exitToMenu(),
@@ -133,16 +144,21 @@ export class App {
       this.start.el,
       this.settingsModal.el,
       this.pauseModal.el,
+      this.helpModal.el,
       this.winModal.el,
     );
 
     this.bindInput();
     window.addEventListener('resize', () => (this.resizePending = true));
     window.visualViewport?.addEventListener('resize', () => (this.resizePending = true));
-    void document.fonts?.ready.then(() => {
-      this.renderer.invalidate();
-      this.resizePending = true;
-    });
+    // The board has lettering of its own, so it is drawn again once the hand-lettered font is there.
+    const fonts = document.fonts;
+    if (fonts) {
+      void Promise.allSettled(['400 20px Gaegu', '700 20px Gaegu'].map((f) => fonts.load(f))).then(() => {
+        this.renderer.invalidate();
+        this.resizePending = true;
+      });
+    }
 
     this.showMenu();
     // Coming back from a 2D/3D switch: continue the saved game right away.
@@ -171,6 +187,7 @@ export class App {
     }
     if (!r) r = new Renderer(h('canvas', { class: 'board-canvas', role: 'img', 'aria-label': 'Papan ludo kertas' }), this.clock);
     r.full = this.settings.motion === 'full';
+    document.body.classList.toggle('calm', !r.full);
     r.onLayout = (l) => {
       this.hud.applyLayout(l);
       this.bubble.applyLayout(l);
@@ -314,11 +331,13 @@ export class App {
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (this.settingsModal.open) this.closeSettings();
+        else if (this.helpModal.open) this.closeHelp();
         else if (this.pauseModal.open) this.resume();
         else if (this.screen === 'game' && !this.winModal.open) this.pause();
         return;
       }
       if (this.screen !== 'game' || this.paused || this.busy || this.winModal.open) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return; // the browser's own shortcuts, such as Ctrl+1 for the first tab
       const s = this.session;
       if (!s) return;
       const onButton = document.activeElement instanceof HTMLButtonElement;
@@ -473,6 +492,12 @@ export class App {
     this.paused = false;
   }
 
+  /** The rules open from the menu or from the pause sheet, and lead back to where they came from. */
+  private closeHelp(): void {
+    this.helpModal.hide();
+    if (this.screen === 'game') this.pauseModal.show();
+  }
+
   private openSettings(): void {
     if (this.busy || this.paused) return;
     this.settingsModal.set(this.settings);
@@ -503,9 +528,25 @@ export class App {
     this.sound.enabled = s.sound;
     this.sound.haptics = this.hapticsWanted();
     this.renderer.full = s.motion === 'full';
+    document.body.classList.toggle('calm', !this.renderer.full);
     this.hud.setSound(s.sound);
     this.settingsModal.set(s);
   }
+}
+
+/** Whether this device can draw the 3D view at all, tried once on a throwaway canvas. */
+let webglAnswer: boolean | null = null;
+function webglWorks(): boolean {
+  if (webglAnswer === null) {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      webglAnswer = gl !== null;
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      webglAnswer = false;
+    }
+  }
+  return webglAnswer;
 }
 
 const RESUME_KEY = 'ludo-kertas:resume';

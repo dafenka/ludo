@@ -78,5 +78,5 @@ export function ctx2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx;
 }
 
-export const FONT_STACK = '"Gaegu", "Patrick Hand", "Comic Sans MS", cursive';
+export const FONT_STACK = '"Gaegu", "Comic Sans MS", cursive';
 export const font = (px: number, weight = 700): string => `${weight} ${px}px ${FONT_STACK}`;

@@ -8,8 +8,9 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/og-image.mjs",
+    "assets": "node scripts/restore-assets.mjs",
+    "dev": "npm run assets && vite",
+    "build": "npm run assets && tsc --noEmit && vite build && node scripts/sw.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

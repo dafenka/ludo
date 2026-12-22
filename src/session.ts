@@ -1,5 +1,6 @@
 import { BOT_THINK_MS, chooseMove } from './game/ai';
 import { YARD } from './game/board';
+import { spokenMoves } from './ui/spoken';
 import { applyMove, currentPlayer, legalMoves, rollDice } from './game/rules';
 import type { GameSetup, GameState, Move, PawnId, PlayerId, Rng } from './game/types';
 import type { Animator, LineKey } from './render/animator';
@@ -145,7 +146,7 @@ export class GameSession {
         } else {
           this.input = 'move';
           hud.setHint(T.hintChoose);
-          hud.announce(T.heardChoose(this.spokenMoves(p.pawns.map((pw) => pw.id))), true);
+          hud.announce(T.heardChoose(spokenMoves(this.legal, p.pawns.map((pw) => pw.id))), true);
         }
       }
     } else {
@@ -153,13 +154,6 @@ export class GameSession {
       hud.setHint(T.hintBot(name));
       void (s.phase === 'roll' ? this.botRoll() : this.botMove());
     }
-  }
-
-  /** The choices in words, by the number key that picks them. */
-  private spokenMoves(pawns: PawnId[]): string {
-    const what = (m: Move): string =>
-      m.kind === 'leave' ? T.heardLeave : m.kind === 'finish' ? T.heardFinish : m.captures.length > 0 ? T.heardCapture : T.heardForward;
-    return this.legal.map((m) => `${pawns.indexOf(m.pawnId) + 1}: ${what(m)}.`).join(' ');
   }
 
   /** LEMPAR DADU (button, die tap or keyboard). */
@@ -246,7 +240,7 @@ export class GameSession {
     if (this.state.phase !== 'over') this.elapsedMs += dt;
     if (this.input !== 'none' && this.deps.clock.now - this.idleSince > IDLE_MS) {
       this.idleSince = this.deps.clock.now;
-      this.deps.say('idle');
+      this.deps.say(this.input === 'move' ? 'idleChoose' : 'idle');
       this.deps.renderer.mascotMood('sleep', 0);
     }
   }

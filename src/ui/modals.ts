@@ -25,8 +25,11 @@ abstract class Modal {
     this.lastFocus = document.activeElement;
     this.el.hidden = false;
     this.setBehind(true);
-    const first = this.dialog.querySelector<HTMLElement>('button:not([disabled]):not([tabindex="-1"])');
-    first?.focus({ preventScroll: true });
+    this.firstFocus()?.focus({ preventScroll: true });
+  }
+
+  protected firstFocus(): HTMLElement | null {
+    return this.dialog.querySelector<HTMLElement>('button:not([disabled]):not([tabindex="-1"])');
   }
 
   hide(): void {
@@ -50,6 +53,8 @@ export interface SettingsHandlers {
   onExit(): void;
   onClose(): void;
   onTap(): void;
+  /** False when this device cannot draw the 3D view. */
+  can3d(): boolean;
 }
 
 type Choice<K extends keyof Settings> = { key: K; label: string; options: { value: Settings[K]; label: string }[] };
@@ -59,7 +64,9 @@ export class SettingsModal extends Modal {
   private buttons: { key: keyof Settings; value: Settings[keyof Settings]; el: HTMLButtonElement }[] = [];
   private groups: HTMLElement[] = [];
   private restartBtn: HTMLButtonElement;
+  private noteEl: HTMLParagraphElement;
   private confirmTimer = 0;
+  private flat = false;
 
   constructor(initial: Settings, private handlers: SettingsHandlers) {
     super('notebook', T.settings);
@@ -89,7 +96,8 @@ export class SettingsModal extends Modal {
     this.restartBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => this.restart() }, T.restart);
     const exitBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => this.handlers.onExit() }, T.exit);
     const closeBtn = h('button', { class: 'close-btn', type: 'button', onclick: () => this.handlers.onClose() }, T.close);
-    this.dialog.append(h('h2', {}, T.settings), list, h('div', { class: 'links' }, this.restartBtn, exitBtn), closeBtn);
+    this.noteEl = h('p', { class: 'opt-note', hidden: true }, T.no3d);
+    this.dialog.append(h('h2', {}, T.settings), list, this.noteEl, h('div', { class: 'links' }, this.restartBtn, exitBtn), closeBtn);
     this.refresh();
   }
 
@@ -100,11 +108,15 @@ export class SettingsModal extends Modal {
 
   override show(): void {
     this.resetConfirm();
+    this.flat = !this.handlers.can3d();
+    this.noteEl.hidden = !this.flat;
+    this.refresh();
     super.show();
   }
 
   private choose<K extends keyof Settings>(key: K, value: Settings[K]): void {
     this.handlers.onTap();
+    if (key === 'view' && value === '3d' && this.flat) return; // the note below the list says why
     this.settings = { ...this.settings, [key]: value };
     this.refresh();
     this.handlers.onChange(this.settings);
@@ -130,7 +142,10 @@ export class SettingsModal extends Modal {
   }
 
   private refresh(): void {
-    for (const b of this.buttons) setRadio(b.el, this.settings[b.key] === b.value);
+    for (const b of this.buttons) {
+      setRadio(b.el, this.settings[b.key] === b.value);
+      if (b.key === 'view' && b.value === '3d') b.el.setAttribute('aria-disabled', String(this.flat));
+    }
     this.groups.forEach(syncRadios);
   }
 }
@@ -139,6 +154,7 @@ export interface PauseHandlers {
   onResume(): void;
   onRestart(): void;
   onExit(): void;
+  onHelp(): void;
 }
 
 export class PauseModal extends Modal {
@@ -151,11 +167,12 @@ export class PauseModal extends Modal {
     btn.append(pencilLoop(91));
     this.restartBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => this.restart() }, T.restart);
     const exitBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => this.handlers.onExit() }, T.exit);
+    const helpBtn = h('button', { class: 'link-btn', type: 'button', onclick: () => this.handlers.onHelp() }, T.howTo);
     this.dialog.append(
       h('h2', {}, T.paused),
       h('p', { class: 'pause-note' }, T.pausedNote),
       btn,
-      h('div', { class: 'links pause-links' }, this.restartBtn, exitBtn),
+      h('div', { class: 'links pause-links' }, this.restartBtn, exitBtn, helpBtn),
     );
   }
 
@@ -184,6 +201,19 @@ export class PauseModal extends Modal {
   }
 }
 
+/** The rules, in the order a new player meets them. */
+export class HelpModal extends Modal {
+  constructor(onClose: () => void) {
+    super('help', T.howTo);
+    const close = h('button', { class: 'close-btn', type: 'button', onclick: onClose }, T.close);
+    this.dialog.append(
+      h('h2', {}, T.howTo),
+      h('div', { class: 'rules', role: 'region', 'aria-label': T.howTo, tabindex: 0 }, h('ol', {}, ...T.rules.map((r) => h('li', {}, r))), h('p', {}, T.rulesKeys)),
+      close,
+    );
+  }
+}
+
 export interface WinInfo {
   winner: PlayerId;
   human: boolean;
@@ -198,7 +228,8 @@ export class WinModal extends Modal {
   private stats: HTMLDListElement;
 
   constructor(onAgain: () => void, onMenu: () => void) {
-    super('win', 'Menang');
+    super('win', T.result);
+    this.dialog.tabIndex = -1;
     this.img = h('img', { class: 'win-creature', alt: '', width: 120, height: 120 });
     this.nameEl = h('p', { class: 'win-name' });
     this.stats = h('dl', { class: 'win-stats' });
@@ -208,9 +239,15 @@ export class WinModal extends Modal {
     this.dialog.append(this.img, this.nameEl, this.stats, h('div', { class: 'win-actions' }, again, menu));
   }
 
+  /** Not a button: whoever is still tapping Space through the last throw should get to see the result. */
+  protected override firstFocus(): HTMLElement {
+    return this.dialog;
+  }
+
   showWin(info: WinInfo): void {
     this.img.src = creatureImage(info.winner, 120, 'happy');
     this.nameEl.textContent = T.champion(CREATURE_NAME[info.winner]) + (info.human ? '' : ' (bot)');
+    this.dialog.setAttribute('aria-label', this.nameEl.textContent);
     const mins = Math.floor(info.durationMs / 60000);
     const secs = Math.floor((info.durationMs % 60000) / 1000);
     const rows: [string, string][] = [
