@@ -26,10 +26,25 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="/fonts/gaegu-latin-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/gaegu-latin-700.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // The whole page is drawn by one file. When that file cannot be fetched, say so and offer to try again instead of showing blank paper.
+      (function () {
+        function gagal() {
+          var app = document.getElementById('app');
+          if (!app || app.childElementCount) return;
+          app.innerHTML = '<div class="gagal" role="alert"><p>Ludonya gagal dimuat. Periksa koneksimu, lalu coba lagi.</p><button class="big-btn" type="button"><span>Muat ulang</span></button></div>';
+          app.querySelector('button').addEventListener('click', function () { location.reload(); });
+        }
+        addEventListener('error', function (e) {
+          if (!e.target || e.target.tagName !== 'SCRIPT') return;
+          if (document.readyState === 'loading') addEventListener('DOMContentLoaded', gagal); else gagal();
+        }, true);
+      })();
+    </script>
   </head>
   <body>
     <main id="app"></main>
-    <noscript>Ludo kertas butuh JavaScript untuk menggambar papannya.</noscript>
+    <noscript><p class="gagal">Ludo kertas butuh JavaScript untuk menggambar papannya. Nyalakan dulu, lalu muat ulang halaman ini.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
